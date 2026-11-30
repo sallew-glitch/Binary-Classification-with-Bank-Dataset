@@ -53,12 +53,12 @@ def run_cv(name, fit_predict, train, test, features, orig=None, notes=""):
         score = roc_auc_score(y[va_idx], va_pred)
         fold_scores.append(score)
         infos.append(info)
-        print(f"[{name}] fold {k}: AUC {score:.6f}  ({time.time() - t_fold:.0f}s)  {info}")
+        print(f"[{name}] fold {k}: AUC {score:.6f}  ({time.time() - t_fold:.0f}s)  {info}", flush=True)
 
     cv = roc_auc_score(y, oof)
     elapsed = time.time() - t0
     print(f"[{name}] CV AUC {cv:.6f}  (fold mean {np.mean(fold_scores):.6f} "
-          f"+/- {np.std(fold_scores):.6f})  total {elapsed:.0f}s")
+          f"+/- {np.std(fold_scores):.6f})  total {elapsed:.0f}s", flush=True)
 
     np.save(OOF_DIR / f"{name}.npy", oof)
     np.save(TEST_DIR / f"{name}.npy", te_pred)

@@ -18,7 +18,7 @@ Private leaderboard scores come from late submissions, so they don't appear on t
 | `lgb_fe_lr02` | LightGBM | same, learning rate 0.05 → 0.02 | 0.97524 | – | – |
 | `lgb_tuned` | LightGBM | same, Optuna-tuned | **0.97538** | **0.97603** | **421** |
 | `xgb_fe` | XGBoost | same 71 features, untuned | 0.97496 | – | – |
-| `cat_fe` | CatBoost | same 71 features | in progress | | |
+| `cat_fe` | CatBoost | same 71 features, untuned, learning rate 0.1 | 0.97435 | – | – |
 | — | 2nd place (59-model ensemble) | | | 0.97794 | 2 |
 
 Every run is logged in [results.csv](results.csv).
@@ -28,6 +28,7 @@ Every run is logged in [results.csv](results.csv).
 - **The original dataset helps as features, not as rows.** The competition data was generated from the [UCI Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing). Appending its 45k rows to training did nothing (−0.00003). Using it to compute the target rate and count for each value of each column gave the largest single gain (+0.0048).
 - **Per-fold target encoding** on the competition data added +0.0007. It uses an inner cross-fit, so no row sees its own label.
 - **Tuning** added +0.0004 in total, mostly from the lower learning rate. The Optuna search ran on fold 0 only, and its gain held on the four folds it never saw.
+- **XGBoost and CatBoost score below LightGBM on their own** and add little in a simple blend so far (best: 80% LightGBM + 20% CatBoost, CV 0.97542, +0.00004). CatBoost's predictions differ more from LightGBM's than XGBoost's do, which makes it the more useful one for stacking.
 - **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
 
 ## Project structure
@@ -70,11 +71,10 @@ python -m models.xgb_fe
 python -m models.cat_fe 0.1      # optional learning rate
 ```
 
-The data isn't included in this repository: Kaggle's competition rules don't allow redistributing it. Results were produced on CPU (14 cores); a full 5-fold LightGBM run takes 4–20 minutes, XGBoost about 30, CatBoost over an hour.
+The data isn't included in this repository: Kaggle's competition rules don't allow redistributing it. Results were produced on CPU (14 cores); a full 5-fold LightGBM run takes 4–20 minutes, XGBoost about 30, CatBoost about 100.
 
 ## Next steps
 
-- CatBoost results
 - One or two models that differ more from gradient-boosted trees (e.g. a neural network or logistic regression on target-encoded features)
 - Target encoding of column pairs
 - Stacking all models on their out-of-fold predictions
