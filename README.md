@@ -1,0 +1,84 @@
+# Binary Classification with a Bank Dataset
+
+A post-competition study of Kaggle's [Playground Series S5E8](https://www.kaggle.com/competitions/playground-series-s5e8/): predict whether a bank customer subscribes to a term deposit. Submissions are scored on ROC AUC.
+
+The [2nd-place solution](https://www.kaggle.com/competitions/playground-series-s5e8/writeups/2nd-place-yet-another-ensemble) was a stack of 59 models, and its author noted that many of them weren't fully tuned or run with the best feature set. This project asks a narrower question: **how close can 4–8 well-built models get to that ensemble?**
+
+## Results
+
+Private leaderboard scores come from late submissions, so they don't appear on the official leaderboard. The rank is where the score would have placed among the 3,367 teams.
+
+| Run | Model | Features | CV AUC | Private LB | Rank |
+|---|---|---|---|---|---|
+| `lgb_baseline` | LightGBM | 16 raw columns | 0.96923 | 0.97007 | 883 |
+| `lgb_orig` | LightGBM | raw + original data appended as rows | 0.96920 | – | – |
+| `lgb_fe_orig` | LightGBM | + original-data target rates and counts | 0.97400 | – | – |
+| `lgb_fe_orig_freq` | LightGBM | + value frequencies | 0.97424 | – | – |
+| `lgb_fe_orig_freq_te` | LightGBM | + per-fold target encoding (71 features) | 0.97496 | 0.97582 | 429 |
+| `lgb_fe_lr02` | LightGBM | same, learning rate 0.05 → 0.02 | 0.97524 | – | – |
+| `lgb_tuned` | LightGBM | same, Optuna-tuned | **0.97538** | **0.97603** | **421** |
+| `xgb_fe` | XGBoost | same 71 features, untuned | 0.97496 | – | – |
+| `cat_fe` | CatBoost | same 71 features | in progress | | |
+| — | 2nd place (59-model ensemble) | | | 0.97794 | 2 |
+
+Every run is logged in [results.csv](results.csv).
+
+## What has worked so far
+
+- **The original dataset helps as features, not as rows.** The competition data was generated from the [UCI Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing). Appending its 45k rows to training did nothing (−0.00003). Using it to compute the target rate and count for each value of each column gave the largest single gain (+0.0048).
+- **Per-fold target encoding** on the competition data added +0.0007. It uses an inner cross-fit, so no row sees its own label.
+- **Tuning** added +0.0004 in total, mostly from the lower learning rate. The Optuna search ran on fold 0 only, and its gain held on the four folds it never saw.
+- **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
+
+## Project structure
+
+```
+src/
+  config.py      paths, seed, column lists
+  data.py        loads competition + original data; fixed 5-fold split
+  features.py    original-data stats, frequencies, per-fold target encoding
+  cv.py          run_cv(): trains a model on every fold and saves OOF/test predictions
+models/
+  lgb_baseline.py, lgb_orig.py, lgb_fe.py   LightGBM experiments
+  lgb_tune.py                               learning-rate run, Optuna search, final run
+  xgb_fe.py, cat_fe.py                      XGBoost and CatBoost
+  params/lgb_tuned.json                     best LightGBM parameters
+results.csv      one row per run
+```
+
+Every model uses the same fold assignment and saves its out-of-fold and test predictions to `artifacts/`, ready for stacking. A new model only needs a `fit_predict(X_tr, y_tr, X_va, y_va, X_te)` function passed to `run_cv`.
+
+## Reproducing
+
+Requires Python 3.11 with `pandas`, `numpy`, `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `optuna` and the `kaggle` CLI (with an API token, and the competition rules accepted on Kaggle).
+
+```bash
+# competition data
+kaggle competitions download -c playground-series-s5e8 -p data/competition
+unzip data/competition/playground-series-s5e8.zip -d data/competition
+
+# original UCI dataset (bank-full.csv)
+curl -L -o data/original/bank_marketing.zip https://archive.ics.uci.edu/static/public/222/bank+marketing.zip
+unzip data/original/bank_marketing.zip -d data/original
+unzip data/original/bank.zip -d data/original
+
+# run any experiment from the project root
+python -m models.lgb_baseline
+python -m models.lgb_fe
+python -m models.lgb_tune        # stages: lr, search, final
+python -m models.xgb_fe
+python -m models.cat_fe 0.1      # optional learning rate
+```
+
+The data isn't included in this repository: Kaggle's competition rules don't allow redistributing it. Results were produced on CPU (14 cores); a full 5-fold LightGBM run takes 4–20 minutes, XGBoost about 30, CatBoost over an hour.
+
+## Next steps
+
+- CatBoost results
+- One or two models that differ more from gradient-boosted trees (e.g. a neural network or logistic regression on target-encoded features)
+- Target encoding of column pairs
+- Stacking all models on their out-of-fold predictions
+
+## License
+
+[MIT](LICENSE)
