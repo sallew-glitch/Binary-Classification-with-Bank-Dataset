@@ -70,7 +70,8 @@ def run_cv(name, fit_predict, train, test, features, orig=None, notes=""):
         "cv_auc": round(cv, 6),
         "fold_mean": round(float(np.mean(fold_scores)), 6),
         "fold_std": round(float(np.std(fold_scores)), 6),
-        "n_features": len(features),
+        # wrappers that add per-fold columns (e.g. target encoding) report the true count
+        "n_features": infos[0].get("n_features", len(features)),
         "use_orig": orig is not None,
         "seconds": round(elapsed),
         "notes": notes,

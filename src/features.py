@@ -70,6 +70,7 @@ def with_target_encoding(fit_predict, cols=BASE_FEATURES):
         X_tr = X_tr.assign(**dict(zip(names, tr_enc.T)))
         X_va = X_va.assign(**dict(zip(names, va_enc.T)))
         X_te = X_te.assign(**dict(zip(names, te_enc.T)))
-        return fit_predict(X_tr, y_tr, X_va, y_va, X_te)
+        va_pred, te_pred, info = fit_predict(X_tr, y_tr, X_va, y_va, X_te)
+        return va_pred, te_pred, {**info, "n_features": X_tr.shape[1]}
 
     return wrapped
