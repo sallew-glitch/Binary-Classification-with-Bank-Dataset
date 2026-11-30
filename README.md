@@ -19,6 +19,8 @@ Private leaderboard scores come from late submissions, so they don't appear on t
 | `lgb_tuned` | LightGBM | same, Optuna-tuned | **0.97538** | **0.97603** | **421** |
 | `xgb_fe` | XGBoost | same 71 features, untuned | 0.97496 | – | – |
 | `cat_fe` | CatBoost | same 71 features, untuned, learning rate 0.1 | 0.97435 | – | – |
+| `stack_lr_3` | Logistic regression stack | logits of `lgb_tuned`, `xgb_fe`, `cat_fe` | 0.97543 | – | – |
+| `stack_lgb_raw_3` | LightGBM stack | same logits + 16 raw columns | 0.97540 | – | – |
 | — | 2nd place (59-model ensemble) | | | 0.97794 | 2 |
 
 Every run is logged in [results.csv](results.csv).
@@ -29,6 +31,7 @@ Every run is logged in [results.csv](results.csv).
 - **Per-fold target encoding** on the competition data added +0.0007. It uses an inner cross-fit, so no row sees its own label.
 - **Tuning** added +0.0004 in total, mostly from the lower learning rate. The Optuna search ran on fold 0 only, and its gain held on the four folds it never saw.
 - **XGBoost and CatBoost score below LightGBM on their own** and add little in a simple blend so far (best: 80% LightGBM + 20% CatBoost, CV 0.97542, +0.00004). CatBoost's predictions differ more from LightGBM's than XGBoost's do, which makes it the more useful one for stacking.
+- **Stacking the three models adds +0.00005.** A logistic regression on their logits gives stable weights across folds (about 0.75 LightGBM, 0.12 each for XGBoost and CatBoost). A LightGBM meta-model that also sees the raw columns does no better. The three tree models are too similar for stacking to help much.
 - **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
 
 ## Project structure
@@ -43,6 +46,7 @@ models/
   lgb_baseline.py, lgb_orig.py, lgb_fe.py   LightGBM experiments
   lgb_tune.py                               learning-rate run, Optuna search, final run
   xgb_fe.py, cat_fe.py                      XGBoost and CatBoost
+  stack.py                                  level-2 stacking on saved OOF predictions
   params/lgb_tuned.json                     best LightGBM parameters
 results.csv      one row per run
 ```
@@ -69,6 +73,7 @@ python -m models.lgb_fe
 python -m models.lgb_tune        # stages: lr, search, final
 python -m models.xgb_fe
 python -m models.cat_fe 0.1      # optional learning rate
+python -m models.stack           # needs the base models' saved predictions
 ```
 
 The data isn't included in this repository: Kaggle's competition rules don't allow redistributing it. Results were produced on CPU (14 cores); a full 5-fold LightGBM run takes 4–20 minutes, XGBoost about 30, CatBoost about 100.
@@ -77,7 +82,6 @@ The data isn't included in this repository: Kaggle's competition rules don't all
 
 - One or two models that differ more from gradient-boosted trees (e.g. a neural network or logistic regression on target-encoded features)
 - Target encoding of column pairs
-- Stacking all models on their out-of-fold predictions
 
 ## License
 
