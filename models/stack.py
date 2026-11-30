@@ -9,6 +9,7 @@ Run from the project root:
     python -m models.stack                                   # default base models
     python -m models.stack lgb_tuned xgb_fe cat_fe           # choose base models
     python -m models.stack --raw                             # LightGBM meta + raw columns
+    python -m models.stack lgb_pairs xgb_pairs --name my_stack   # explicit output name
 """
 import sys
 
@@ -58,12 +59,17 @@ LGB_META_PARAMS = {
 if __name__ == "__main__":
     args = sys.argv[1:]
     with_raw = "--raw" in args
+    name = None
+    if "--name" in args:  # explicit output name, so different base sets never overwrite each other
+        i = args.index("--name")
+        name = args[i + 1]
+        del args[i:i + 2]
     bases = [a for a in args if a != "--raw"] or DEFAULT_BASES
     tr, te = stack_frames(bases, with_raw=with_raw)
     if with_raw:
-        run_cv(f"stack_lgb_raw_{len(bases)}", make_fit_predict(LGB_META_PARAMS, early_stopping=300),
+        run_cv(name or f"stack_lgb_raw_{len(bases)}", make_fit_predict(LGB_META_PARAMS, early_stopping=300),
                tr, te, bases + BASE_FEATURES,
                notes="LightGBM meta on base-model logits + 16 raw columns: " + ", ".join(bases))
     else:
-        run_cv(f"stack_lr_{len(bases)}", lr_fit_predict, tr, te, bases,
+        run_cv(name or f"stack_lr_{len(bases)}", lr_fit_predict, tr, te, bases,
                notes="logistic regression on base-model logits: " + ", ".join(bases))

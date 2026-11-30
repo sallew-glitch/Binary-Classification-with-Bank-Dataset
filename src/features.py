@@ -52,14 +52,40 @@ def _raw_codes(X, cols):
     return np.column_stack(out)
 
 
-def with_target_encoding(fit_predict, cols=BASE_FEATURES):
+def add_pair_keys(train, test, cols=BASE_FEATURES):
+    """One integer key column per pair of columns (e.g. month x day), for target
+    encoding. Built on train+test values only (no labels), so it is leak-free.
+    The keys themselves are not meant as model inputs: pass them as `drop` to
+    `with_target_encoding` so only their encodings reach the model."""
+    codes = {}
+    for c in cols:
+        both = pd.concat([train[c], test[c]], ignore_index=True)
+        k, uniques = pd.factorize(both.astype(object) if isinstance(both.dtype, pd.CategoricalDtype) else both)
+        codes[c] = (k.astype(np.int64), len(uniques))
+    n_tr = len(train)
+    keys = {}
+    for i, a in enumerate(cols):
+        for b in cols[i + 1:]:
+            ka, _ = codes[a]
+            kb, nb = codes[b]
+            keys[f"pair_{a}__{b}"] = ka * nb + kb
+    names = list(keys)
+    # add all columns in one operation (adding 120 one by one fragments the frame)
+    train[names] = pd.DataFrame({k: v[:n_tr] for k, v in keys.items()}, index=train.index)
+    test[names] = pd.DataFrame({k: v[n_tr:] for k, v in keys.items()}, index=test.index)
+    return names
+
+
+def with_target_encoding(fit_predict, cols=BASE_FEATURES, drop=()):
     """Wrap a fit_predict so each fold gets target-encoded copies of `cols`.
 
     Training rows are encoded with an inner 5-fold cross-fit (sklearn's
     TargetEncoder.fit_transform), so no row sees its own label. Validation
     and test rows are encoded with the encoder fitted on the whole training fold.
+    Columns in `drop` are removed after encoding (e.g. raw pair keys).
     """
     names = [f"te_{c}" for c in cols]
+    drop = list(drop)
 
     def wrapped(X_tr, y_tr, X_va, y_va, X_te):
         inner_cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
@@ -67,9 +93,11 @@ def with_target_encoding(fit_predict, cols=BASE_FEATURES):
         tr_enc = enc.fit_transform(_raw_codes(X_tr, cols), y_tr)
         va_enc = enc.transform(_raw_codes(X_va, cols))
         te_enc = enc.transform(_raw_codes(X_te, cols))
-        X_tr = X_tr.assign(**dict(zip(names, tr_enc.T)))
-        X_va = X_va.assign(**dict(zip(names, va_enc.T)))
-        X_te = X_te.assign(**dict(zip(names, te_enc.T)))
+        def attach(X, enc_values):
+            enc_df = pd.DataFrame(enc_values, columns=names, index=X.index)
+            return pd.concat([X.drop(columns=drop), enc_df], axis=1)
+
+        X_tr, X_va, X_te = attach(X_tr, tr_enc), attach(X_va, va_enc), attach(X_te, te_enc)
         va_pred, te_pred, info = fit_predict(X_tr, y_tr, X_va, y_va, X_te)
         return va_pred, te_pred, {**info, "n_features": X_tr.shape[1]}
 

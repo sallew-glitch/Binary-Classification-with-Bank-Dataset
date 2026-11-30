@@ -16,11 +16,15 @@ Private leaderboard scores come from late submissions, so they don't appear on t
 | `lgb_fe_orig_freq` | LightGBM | + value frequencies | 0.97424 | – | – |
 | `lgb_fe_orig_freq_te` | LightGBM | + per-fold target encoding (71 features) | 0.97496 | 0.97582 | 429 |
 | `lgb_fe_lr02` | LightGBM | same, learning rate 0.05 → 0.02 | 0.97524 | – | – |
-| `lgb_tuned` | LightGBM | same, Optuna-tuned | **0.97538** | **0.97603** | **421** |
+| `lgb_tuned` | LightGBM | same, Optuna-tuned | 0.97538 | **0.97603** | **421** |
 | `xgb_fe` | XGBoost | same 71 features, untuned | 0.97496 | – | – |
 | `cat_fe` | CatBoost | same 71 features, untuned, learning rate 0.1 | 0.97435 | – | – |
 | `stack_lr_3` | Logistic regression stack | logits of `lgb_tuned`, `xgb_fe`, `cat_fe` | 0.97543 | – | – |
 | `stack_lgb_raw_3` | LightGBM stack | same logits + 16 raw columns | 0.97540 | – | – |
+| `lgb_pairs` | LightGBM | + target encoding of all 120 column pairs (191 features), tuned | 0.97575 | – | – |
+| `xgb_pairs` | XGBoost | same 191 features, untuned | 0.97539 | – | – |
+| `stack_lr_pairs_3` | Logistic regression stack | logits of `lgb_pairs`, `xgb_pairs`, `cat_fe` | 0.97585 | – | – |
+| `stack_lr_5` | Logistic regression stack | logits of all five tree models above | **0.97601** | – | – |
 | — | 2nd place (59-model ensemble) | | | 0.97794 | 2 |
 
 Every run is logged in [results.csv](results.csv).
@@ -29,9 +33,10 @@ Every run is logged in [results.csv](results.csv).
 
 - **The original dataset helps as features, not as rows.** The competition data was generated from the [UCI Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing). Appending its 45k rows to training did nothing (−0.00003). Using it to compute the target rate and count for each value of each column gave the largest single gain (+0.0048).
 - **Per-fold target encoding** on the competition data added +0.0007. It uses an inner cross-fit, so no row sees its own label.
+- **Target encoding of column pairs** (e.g. `month × day`) added about +0.0004 to both LightGBM and XGBoost. Trees can find interactions on their own, but an encoded pair hands them the joint target rate directly.
 - **Tuning** added +0.0004 in total, mostly from the lower learning rate. The Optuna search ran on fold 0 only, and its gain held on the four folds it never saw.
 - **XGBoost and CatBoost score below LightGBM on their own** and add little in a simple blend so far (best: 80% LightGBM + 20% CatBoost, CV 0.97542, +0.00004). CatBoost's predictions differ more from LightGBM's than XGBoost's do, which makes it the more useful one for stacking.
-- **Stacking the three models adds +0.00005.** A logistic regression on their logits gives stable weights across folds (about 0.75 LightGBM, 0.12 each for XGBoost and CatBoost). A LightGBM meta-model that also sees the raw columns does no better. The three tree models are too similar for stacking to help much.
+- **Stacking the three models adds +0.00005.** A logistic regression on their logits gives stable weights across folds (about 0.75 LightGBM, 0.12 each for XGBoost and CatBoost). A LightGBM meta-model that also sees the raw columns does no better. The three tree models are too similar for stacking to help much on their own; stacking the original and pair-encoded versions together (5 models) gains more (+0.00026 over the best single model), because the two feature sets make the models differ.
 - **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
 
 ## Project structure
@@ -46,6 +51,7 @@ models/
   lgb_baseline.py, lgb_orig.py, lgb_fe.py   LightGBM experiments
   lgb_tune.py                               learning-rate run, Optuna search, final run
   xgb_fe.py, cat_fe.py                      XGBoost and CatBoost
+  pairs_fe.py                               LightGBM / XGBoost with column-pair target encoding
   stack.py                                  level-2 stacking on saved OOF predictions
   params/lgb_tuned.json                     best LightGBM parameters
 results.csv      one row per run
@@ -73,7 +79,8 @@ python -m models.lgb_fe
 python -m models.lgb_tune        # stages: lr, search, final
 python -m models.xgb_fe
 python -m models.cat_fe 0.1      # optional learning rate
-python -m models.stack           # needs the base models' saved predictions
+python -m models.pairs_fe        # LightGBM + XGBoost with pair encoding
+python -m models.stack lgb_tuned xgb_fe cat_fe lgb_pairs xgb_pairs --name stack_lr_5
 ```
 
 The data isn't included in this repository: Kaggle's competition rules don't allow redistributing it. Results were produced on CPU (14 cores); a full 5-fold LightGBM run takes 4–20 minutes, XGBoost about 30, CatBoost about 100.
@@ -81,7 +88,6 @@ The data isn't included in this repository: Kaggle's competition rules don't all
 ## Next steps
 
 - One or two models that differ more from gradient-boosted trees (e.g. a neural network or logistic regression on target-encoded features)
-- Target encoding of column pairs
 
 ## License
 
