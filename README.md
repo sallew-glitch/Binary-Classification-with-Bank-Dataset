@@ -16,15 +16,15 @@ Private leaderboard scores come from late submissions, so they don't appear on t
 | `lgb_fe_orig_freq` | LightGBM | + value frequencies | 0.97424 | – | – |
 | `lgb_fe_orig_freq_te` | LightGBM | + per-fold target encoding (71 features) | 0.97496 | 0.97582 | 429 |
 | `lgb_fe_lr02` | LightGBM | same, learning rate 0.05 → 0.02 | 0.97524 | – | – |
-| `lgb_tuned` | LightGBM | same, Optuna-tuned | 0.97538 | **0.97603** | **421** |
+| `lgb_tuned` | LightGBM | same, Optuna-tuned | 0.97538 | 0.97603 | 421 |
 | `xgb_fe` | XGBoost | same 71 features, untuned | 0.97496 | – | – |
 | `cat_fe` | CatBoost | same 71 features, untuned, learning rate 0.1 | 0.97435 | – | – |
 | `stack_lr_3` | Logistic regression stack | logits of `lgb_tuned`, `xgb_fe`, `cat_fe` | 0.97543 | – | – |
 | `stack_lgb_raw_3` | LightGBM stack | same logits + 16 raw columns | 0.97540 | – | – |
-| `lgb_pairs` | LightGBM | + target encoding of all 120 column pairs (191 features), tuned | 0.97575 | – | – |
+| `lgb_pairs` | LightGBM | + target encoding of all 120 column pairs (191 features), tuned | 0.97575 | 0.97645 | 377 |
 | `xgb_pairs` | XGBoost | same 191 features, untuned | 0.97539 | – | – |
 | `stack_lr_pairs_3` | Logistic regression stack | logits of `lgb_pairs`, `xgb_pairs`, `cat_fe` | 0.97585 | – | – |
-| `stack_lr_5` | Logistic regression stack | logits of all five tree models above | **0.97601** | – | – |
+| `stack_lr_5` | Logistic regression stack | logits of all five tree models above | **0.97601** | **0.97656** | **369** |
 | `logreg_pairs` | Logistic regression | same 191 features, scaled, one-hot categories | 0.96905 | – | – |
 | `stack_lr_6` | Logistic regression stack | `stack_lr_5` models + `logreg_pairs` | 0.97602 | – | – |
 | `nn_pairs` | Neural network (MLP) | same 191 features + learned embedding per raw column value | 0.97291 | – | – |
@@ -44,7 +44,7 @@ Every run is logged in [results.csv](results.csv).
 - **Stacking the three models adds +0.00005.** A logistic regression on their logits gives stable weights across folds (about 0.75 LightGBM, 0.12 each for XGBoost and CatBoost). A LightGBM meta-model that also sees the raw columns does no better. The three tree models are too similar for stacking to help much on their own; stacking the original and pair-encoded versions together (5 models) gains more (+0.00026 over the best single model), because the two feature sets make the models differ.
 - **Logistic regression is too weak to help** (0.96905). Its predictions differ a lot from the trees' (rank correlation 0.90 with `lgb_pairs`, against 0.98–0.99 among the trees), but adding it to the stack gains only +0.00001 and it gets a slightly negative weight.
 - **The neural network is stronger than logistic regression but still behind the trees** (0.97291). It peaks after 4–7 passes over the data and then overfits. Adding it to the stack gains +0.00001; all seven models together reach 0.97604, +0.00003 over the five trees, which is within noise. Non-tree models would need to get much closer to the trees' score to be useful here.
-- **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
+- **CV picks the right winners, but overstates the size of recent gains.** Every submission has ranked in the same order on CV and on the leaderboard, so experiments are judged on CV and submitted rarely. The private score used to come out 0.0008–0.0009 above CV; for `lgb_pairs` it was 0.0007 above and for `stack_lr_5` 0.00055 above, so the stack's CV gain of +0.00026 over `lgb_pairs` became +0.00011 on private.
 
 ## Project structure
 
