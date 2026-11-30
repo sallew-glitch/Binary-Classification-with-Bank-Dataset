@@ -27,6 +27,9 @@ Private leaderboard scores come from late submissions, so they don't appear on t
 | `stack_lr_5` | Logistic regression stack | logits of all five tree models above | **0.97601** | – | – |
 | `logreg_pairs` | Logistic regression | same 191 features, scaled, one-hot categories | 0.96905 | – | – |
 | `stack_lr_6` | Logistic regression stack | `stack_lr_5` models + `logreg_pairs` | 0.97602 | – | – |
+| `nn_pairs` | Neural network (MLP) | same 191 features + learned embedding per raw column value | 0.97291 | – | – |
+| `stack_lr_6nn` | Logistic regression stack | `stack_lr_5` models + `nn_pairs` | 0.97602 | – | – |
+| `stack_lr_7` | Logistic regression stack | all seven models | 0.97604 | – | – |
 | — | 2nd place (59-model ensemble) | | | 0.97794 | 2 |
 
 Every run is logged in [results.csv](results.csv).
@@ -40,6 +43,7 @@ Every run is logged in [results.csv](results.csv).
 - **XGBoost and CatBoost score below LightGBM on their own** and add little in a simple blend so far (best: 80% LightGBM + 20% CatBoost, CV 0.97542, +0.00004). CatBoost's predictions differ more from LightGBM's than XGBoost's do, which makes it the more useful one for stacking.
 - **Stacking the three models adds +0.00005.** A logistic regression on their logits gives stable weights across folds (about 0.75 LightGBM, 0.12 each for XGBoost and CatBoost). A LightGBM meta-model that also sees the raw columns does no better. The three tree models are too similar for stacking to help much on their own; stacking the original and pair-encoded versions together (5 models) gains more (+0.00026 over the best single model), because the two feature sets make the models differ.
 - **Logistic regression is too weak to help** (0.96905). Its predictions differ a lot from the trees' (rank correlation 0.90 with `lgb_pairs`, against 0.98–0.99 among the trees), but adding it to the stack gains only +0.00001 and it gets a slightly negative weight.
+- **The neural network is stronger than logistic regression but still behind the trees** (0.97291). It peaks after 4–7 passes over the data and then overfits. Adding it to the stack gains +0.00001; all seven models together reach 0.97604, +0.00003 over the five trees, which is within noise. Non-tree models would need to get much closer to the trees' score to be useful here.
 - **CV tracks the leaderboard closely.** The private score has come out 0.0008–0.0009 above CV for every submission so far, so experiments are judged on CV and submitted rarely.
 
 ## Project structure
@@ -56,7 +60,7 @@ models/
   lgb_tune.py                               learning-rate run, Optuna search, final run
   xgb_fe.py, cat_fe.py                      XGBoost and CatBoost
   pairs_fe.py                               LightGBM / XGBoost with column-pair target encoding
-  logreg.py                                 logistic regression on the scaled feature set
+  logreg.py, nn.py                          logistic regression and neural network (PyTorch)
   stack.py                                  level-2 stacking on saved OOF predictions
   params/lgb_tuned.json                     best LightGBM parameters
 results.csv      one row per run
@@ -66,7 +70,7 @@ Every model uses the same fold assignment and saves its out-of-fold and test pre
 
 ## Reproducing
 
-Requires Python 3.11 with `pandas`, `numpy`, `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `optuna` and the `kaggle` CLI (with an API token, and the competition rules accepted on Kaggle).
+Requires Python 3.11 with `pandas`, `numpy`, `scikit-learn`, `lightgbm`, `xgboost`, `catboost`, `optuna`, `torch` and the `kaggle` CLI (with an API token, and the competition rules accepted on Kaggle).
 
 ```bash
 # competition data
@@ -86,6 +90,7 @@ python -m models.xgb_fe
 python -m models.cat_fe 0.1      # optional learning rate
 python -m models.pairs_fe        # LightGBM + XGBoost with pair encoding
 python -m models.logreg
+python -m models.nn
 python -m models.stack lgb_tuned xgb_fe cat_fe lgb_pairs xgb_pairs --name stack_lr_5
 ```
 
@@ -93,7 +98,7 @@ The data isn't included in this repository: Kaggle's competition rules don't all
 
 ## Next steps
 
-- A neural network with learned per-value embeddings
+- Regularise the neural network (more dropout, smaller embeddings, several seeds averaged) so it gets close enough to the trees to add to the stack
 
 ## License
 
