@@ -1,0 +1,44 @@
+# --- Data ---
+# Competition data can't be redistributed under Kaggle's rules, and it's large.
+# Re-download with:  kaggle competitions download -c playground-series-s5e8 -p data/competition
+# data/folds.csv is regenerated automatically (fixed seed) by src/data.py.
+data/
+
+# --- Generated outputs ---
+# OOF/test predictions, submission CSVs, run logs, CatBoost training logs
+artifacts/
+submissions/
+logs/
+catboost_info/
+*.npy
+*.npz
+*.pkl
+*.joblib
+*.cbm
+*.zip
+
+# --- Secrets ---
+kaggle.json
+access_token
+.env
+.env.*
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Environments ---
+.venv/
+venv/
+env/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

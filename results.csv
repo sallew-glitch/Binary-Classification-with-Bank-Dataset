@@ -1,0 +1,6 @@
+timestamp,name,cv_auc,fold_mean,fold_std,n_features,use_orig,seconds,notes,info
+2026-11-30T02:05:50,lgb_baseline,0.96923,0.96923,0.00051,16,False,244,"raw features, native cats, no orig","[{""best_iter"": 894}, {""best_iter"": 827}, {""best_iter"": 766}, {""best_iter"": 948}, {""best_iter"": 886}]"
+2026-11-30T02:40:43,lgb_orig,0.969203,0.969207,0.000511,16,True,224,lgb_baseline + original data appended to train folds,"[{""best_iter"": 822}, {""best_iter"": 968}, {""best_iter"": 751}, {""best_iter"": 810}, {""best_iter"": 1098}]"
+2026-11-30T11:21:13,lgb_fe_orig,0.974002,0.974007,0.000444,48,False,230,base + orig_stats,"[{""best_iter"": 844}, {""best_iter"": 842}, {""best_iter"": 934}, {""best_iter"": 962}, {""best_iter"": 781}]"
+2026-11-30T11:24:57,lgb_fe_orig_freq,0.974236,0.97424,0.000427,55,False,222,base + orig_stats + freq,"[{""best_iter"": 838}, {""best_iter"": 759}, {""best_iter"": 704}, {""best_iter"": 1123}, {""best_iter"": 903}]"
+2026-11-30T11:29:18,lgb_fe_orig_freq_te,0.97496,0.974968,0.000478,55,False,259,base + orig_stats + freq + te,"[{""best_iter"": 613}, {""best_iter"": 848}, {""best_iter"": 709}, {""best_iter"": 733}, {""best_iter"": 699}]"
