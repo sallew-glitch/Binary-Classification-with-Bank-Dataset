@@ -1,0 +1,18 @@
+{
+  "params": {
+    "num_leaves": 58,
+    "min_child_samples": 8,
+    "feature_fraction": 0.8205251556981019,
+    "bagging_fraction": 0.9502619802751918,
+    "lambda_l1": 3.773918486541649,
+    "lambda_l2": 0.014062787903841096,
+    "min_gain_to_split": 0.10613951116336903,
+    "cat_smooth": 1.0429404365218249,
+    "cat_l2": 65.91235227793454
+  },
+  "holdout_auc": 0.9760720455313094,
+  "baseline_holdout_auc": 0.975734891523203,
+  "best_trial": 39,
+  "n_trials": 40,
+  "search_lr": 0.05
+}
